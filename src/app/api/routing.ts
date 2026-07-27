@@ -4,17 +4,11 @@ export interface SearchParams {
     lat? : string;
     lng? : string;
 }
-
+const apiKey = process.env.NEXT_PUBLIC_OPENCAGE_API_KEY;
 export const GEOCODING_URL =
-    "https://api.opencagedata.com/geocode/v1/json?key=${OPENCAGE_API_KEY}&no_annotations=1"
+    `https://api.opencagedata.com/geocode/v1/json?key=${process.env.NEXT_PUBLIC_OPENCAGE_API_KEY}&no_annotations=1`
 
-export const GEOCODING_QUERY = ({ city = '', postcode = '', lat, lng }: SearchQueryParams): string => {
-    const apiKey = process.env.NEXT_PUBLIC_OPENCAGE_API_KEY;
-
-    if (!apiKey) {
-        console.error("OpenCage API Key is missing from environment variables!");
-    }
-
+export const GEOCODING_QUERY = ({ city = '', postcode = '', lat, lng }: SearchParams): string => {
     const trimmedCity = city.trim();
     const trimmedPostcode = postcode.trim();
     const parsedLat = lat ? parseFloat(lat) : undefined;
@@ -25,7 +19,7 @@ export const GEOCODING_QUERY = ({ city = '', postcode = '', lat, lng }: SearchQu
     const hasText = Boolean(trimmedCity || trimmedPostcode);
 
     // Base URL with API Key
-    let url = `https://api.opencagedata.com/geocode/v1/json?key=${apiKey}&no_annotations=1`;
+    let url = GEOCODING_URL
 
     if (hasText) {
         // 1. Forward Geocoding
@@ -40,7 +34,6 @@ export const GEOCODING_QUERY = ({ city = '', postcode = '', lat, lng }: SearchQu
         // 2. Reverse Geocoding: OpenCage expects q=lat,lng
         url += `&q=${parsedLat},${parsedLng}`;
     }
-
     return url;
 };
 
@@ -50,5 +43,7 @@ export const FORECAST_QUERY = (latitude: string, longitude: string) => {
     return FORECAST_URL + `forecast?` +
         `latitude=${latitude}&` +
         `longitude=${longitude}` +
-        `&daily=temperature_2m_max,temperature_2m_min&timezone=auto`
+        `&daily=temperature_2m_max,temperature_2m_min` +
+        `&hourly=temperature_2m` +
+        `&timezone=auto`;
 }

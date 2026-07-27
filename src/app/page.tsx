@@ -2,36 +2,29 @@
 
 import { useState } from 'react';
 import {FORECAST_QUERY, GEOCODING_QUERY, SearchParams} from "@/app/api/routing";
-
-interface ForecastDay {
-  date: string;
-  maxTemp: number;
-  minTemp: number;
-}
+import {ForecastDay, HourlyData, WeatherGraph, WeatherGraphProps} from "@/app/components/WeatherGraph";
 
 export default function Home() {
+  //Form states for location
   const [city, setCity] = useState('Manchester');
   const [postcode, setPostcode] = useState('');
   const [lat, setLat] = useState<string>('');
   const [lng, setLng] = useState<string>('');
-
-  const [weather, setWeather] = useState<{ location: string; forecast: ForecastDay[] } | null>(null);
+  //States for storing forecasts
+  const [weather, setWeather] = useState<WeatherGraphProps| null>(null);
+  //Perfunctory states
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSearch = async (
       params: SearchParams) => {
-    // 2. Return early if all inputs are empty, need both lat and long if only that
-
+    //Return early if all inputs are empty, need both lat and long if only that
     if (!params.city.trim() && !params.postcode.trim() && (!params.lat || !params.lng)) return;
     setLoading(true);
     setError(null);
 
     try {
-      // 1. Geocoding API call
       const query = GEOCODING_QUERY(params)
-
-      console.log(query)
       const geoRes = await fetch(query);
       const geoData = await geoRes.json();
 
@@ -43,10 +36,8 @@ export default function Home() {
       const targetLat = topResult.geometry.lat;
       const targetLng = topResult.geometry.lng;
 
-      // Extract place name (OpenCage provides a nicely formatted string)
       const locationName = topResult.formatted;
 
-      // 2. Open-Meteo Weather API Call
       const weatherRes = await fetch(FORECAST_QUERY(targetLat, targetLng));
       if (!weatherRes.ok) throw new Error('Failed to fetch weather forecast data.');
 
@@ -57,8 +48,12 @@ export default function Home() {
         maxTemp: weatherData.daily.temperature_2m_max[idx],
         minTemp: weatherData.daily.temperature_2m_min[idx],
       }));
+      const hourly: HourlyData[] = weatherData.hourly.time.map((time: string, idx: number) => ({
+        time,
+        temp: weatherData.hourly.temperature_2m[idx],
+      }));
 
-      setWeather({ location: locationName, forecast });
+      setWeather({ location: locationName, forecast, hourly });
     } catch (err: any) {
       setError(err.message || 'Failed to fetch weather details.');
       setWeather(null);
@@ -68,13 +63,13 @@ export default function Home() {
   };
 
   const searchMyLocation = () => {
-      if (!navigator.geolocation) return setError("Geolocation not supported");
-      setLoading(true);
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        // Fetch weather directly using latitude and longitude
-        await handleSearch({city : '', postcode: '', lat: latitude.toString(), lng: longitude.toString()});
-      });
+    if (!navigator.geolocation) return setError("Geolocation not supported");
+    setLoading(true);
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const { latitude, longitude } = pos.coords;
+      // Fetch weather directly using latitude and longitude
+      await handleSearch({city : '', postcode: '', lat: latitude.toString(), lng: longitude.toString()});
+    });
   }
 
   return (
@@ -83,8 +78,8 @@ export default function Home() {
         {/* Wrap everything in a single form */}
         <form
             onSubmit={(e) => {
-              e.preventDefault(); // Prevents page reload
-              handleSearch({city, postcode, lat, lng}); // Pass your state values
+              e.preventDefault();
+              handleSearch({city, postcode, lat, lng});
             }}
             className="flex flex-col gap-4 max-w-md mx-auto mb-6"
         >
@@ -167,6 +162,7 @@ export default function Home() {
             {loading ? 'Searching...' : 'Search'}
           </button>
         </form>
+        {/* My location button */}
         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center',}}>
           <button
               onClick={searchMyLocation}
@@ -175,26 +171,12 @@ export default function Home() {
             {loading ? 'Searching...' : 'Find my location'}
           </button>
         </div>
+
         {/* Error Message */}
         {error && <div className="p-4 bg-red-100 text-red-700 rounded mb-4">{error}</div>}
 
         {/* Forecast Data */}
-        {weather && (
-            <div>
-              <h2 className="text-xl font-bold mb-4">{weather.location}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {weather.forecast.map((day) => {
-                  return (
-                      <div key={day.date} className="p-3 bg-gray-50 rounded text-center border">
-                        <p className="text-xs text-gray-500">{day.date}</p>
-                        <p className="text-lg text-red-600 mt-1">{day.maxTemp}°C</p>
-                        <p className="text-sm text-blue-600">{day.minTemp}°C</p>
-                      </div>
-                  );
-                })}
-              </div>
-            </div>
-        )}
+        {weather && <WeatherGraph {...weather}/>}
       </main>
   );
 }
