@@ -20,15 +20,16 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
 
   const handleSearch = async (
-      {city, postcode, lat, lng}: SearchParams) => {
+      params: SearchParams) => {
     // 2. Return early if all inputs are empty, need both lat and long if only that
-    if (!city.trim() && !postcode.trim() && (!lat || !lng)) return;
+
+    if (!params.city.trim() && !params.postcode.trim() && (!params.lat || !params.lng)) return;
     setLoading(true);
     setError(null);
 
     try {
       // 1. Geocoding API call
-      const query = GEOCODING_QUERY({city, postcode, lat, lng})
+      const query = GEOCODING_QUERY(params)
 
       console.log(query)
       const geoRes = await fetch(query);
@@ -65,6 +66,16 @@ export default function Home() {
       setLoading(false);
     }
   };
+
+  const searchMyLocation = () => {
+      if (!navigator.geolocation) return setError("Geolocation not supported");
+      setLoading(true);
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        // Fetch weather directly using latitude and longitude
+        await handleSearch({city : '', postcode: '', lat: latitude.toString(), lng: longitude.toString()});
+      });
+  }
 
   return (
       <main className="max-w-2xl mx-auto p-6 font-sans">
@@ -156,7 +167,14 @@ export default function Home() {
             {loading ? 'Searching...' : 'Search'}
           </button>
         </form>
-
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center',}}>
+          <button
+              onClick={searchMyLocation}
+              className="px-4 py-2 bg-blue-400 text-white font-small rounded hover:bg-blue-700 disabled:opacity-50 transition-colors"
+          >
+            {loading ? 'Searching...' : 'Find my location'}
+          </button>
+        </div>
         {/* Error Message */}
         {error && <div className="p-4 bg-red-100 text-red-700 rounded mb-4">{error}</div>}
 
